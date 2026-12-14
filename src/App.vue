@@ -53,7 +53,8 @@ onMounted(async () => {
   }
 
   try {
-    const response = await fetch('/data/gpus.json')
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8080/api/gpus.php'
+    const response = await fetch(apiUrl)
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     products.value = await response.json()
   } catch (err) {
