@@ -1,0 +1,7 @@
+{
+  "name": "nv-hub/catalog",
+  "type": "project",
+  "scripts": {
+    "test": "@php backend/tests/smoke.php"
+  }
+}

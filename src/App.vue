@@ -34,10 +34,13 @@ const pcBuild = ref({
 const isCartOpen = ref(false)
 const isCheckoutOpen = ref(false)
 const orderSubmitted = ref(false)
+const isSubmittingOrder = ref(false)
+const orderError = ref('')
 const selectedGpu = ref(null)
 const customer = ref({
   name: '',
   phone: '',
+  email: '',
   city: '',
   delivery: 'Нова Пошта'
 })
@@ -53,7 +56,8 @@ onMounted(async () => {
   }
 
   try {
-    const response = await fetch('/data/gpus.json')
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8080/api/gpus.php'
+    const response = await fetch(apiUrl)
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     products.value = await response.json()
   } catch (err) {
@@ -220,6 +224,7 @@ const closeCart = () => {
 const openCheckout = () => {
   isCartOpen.value = false
   orderSubmitted.value = false
+  orderError.value = ''
   isCheckoutOpen.value = true
 }
 
@@ -227,9 +232,50 @@ const closeCheckout = () => {
   isCheckoutOpen.value = false
 }
 
-const submitOrder = () => {
-  orderSubmitted.value = true
-  clearCart()
+const submitOrder = async () => {
+  if (isSubmittingOrder.value) return
+
+  isSubmittingOrder.value = true
+  orderError.value = ''
+
+  try {
+    const apiUrl = import.meta.env.VITE_ORDERS_API_URL || 'http://127.0.0.1:8080/api/orders.php'
+    const response = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        customer_name: customer.value.name,
+        customer_phone: customer.value.phone,
+        customer_email: customer.value.email,
+        items: cart.value.map((item) => ({
+          gpu_id: item.id,
+          quantity: item.quantity
+        }))
+      })
+    })
+
+    const result = await response.json()
+
+    if (response.status === 422) {
+      const validationErrors = Object.values(result.errors || {}).flat()
+      orderError.value = validationErrors.length
+        ? validationErrors.join(' ')
+        : 'Перевірте дані замовлення та спробуйте ще раз.'
+      return
+    }
+
+    if (response.status !== 201) {
+      throw new Error(result.error || `HTTP ${response.status}`)
+    }
+
+    orderSubmitted.value = true
+    clearCart()
+  } catch (err) {
+    orderError.value = 'Не вдалося оформити замовлення. Спробуйте ще раз.'
+    console.error(err)
+  } finally {
+    isSubmittingOrder.value = false
+  }
 }
 
 const sanitizePhone = (event) => {
@@ -419,6 +465,11 @@ const closeProductDetails = () => {
           </label>
 
           <label>
+            Email
+            <input v-model.trim="customer.email" type="email" required placeholder="name@example.com" />
+          </label>
+
+          <label>
             Місто доставки
             <input v-model.trim="customer.city" type="text" required placeholder="Київ" />
           </label>
@@ -432,8 +483,10 @@ const closeProductDetails = () => {
             </select>
           </label>
 
-          <button type="submit" class="btn-primary checkout-btn">
-            Підтвердити замовлення
+          <p v-if="orderError" class="form-error" role="alert">{{ orderError }}</p>
+
+          <button type="submit" class="btn-primary checkout-btn" :disabled="isSubmittingOrder">
+            {{ isSubmittingOrder ? 'Відправлення…' : 'Підтвердити замовлення' }}
           </button>
         </form>
       </div>
