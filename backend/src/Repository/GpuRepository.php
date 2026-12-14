@@ -76,4 +76,13 @@ final class GpuRepository
 
         return $gpu === false ? null : $gpu;
     }
+
+    public function findPriceById(int $id): ?float
+    {
+        $stmt = $this->pdo->prepare('SELECT price FROM gpus WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        $gpu = $stmt->fetch();
+
+        return $gpu === false ? null : (float) $gpu['price'];
+    }
 }
